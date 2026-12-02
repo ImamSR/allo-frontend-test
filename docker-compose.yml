@@ -1,0 +1,12 @@
+# Docker Compose for running the Nginx-hosted SpaceX Rockets SPA locally.
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: allo-spacex-frontend:latest
+    container_name: allo-spacex-web
+    ports:
+      - "8080:80"
+    restart: unless-stopped

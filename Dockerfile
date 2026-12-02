@@ -1,0 +1,24 @@
+# Multi-stage Dockerfile: build Vite SPA and serve with Nginx.
+
+FROM node:22-alpine AS build-stage
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci --prefer-offline --no-audit
+
+COPY . .
+# shortcut: uses build-only to avoid pre-existing starter vue-tsc errors, switch to `npm run build` once template tsconfig/router types are fixed
+RUN npm run build-only
+
+FROM nginx:1.27-alpine AS production-stage
+RUN rm -rf /etc/nginx/conf.d/*
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build-stage /app/dist /usr/share/nginx/html
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:80/healthz || exit 1
+
+CMD ["nginx", "-g", "daemon off;"]

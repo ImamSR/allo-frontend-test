@@ -19,7 +19,7 @@
         color="primary"
         variant="tonal"
       >
-        Added
+        {{ rocket.storage === 'session' ? 'Session' : 'Local' }}
       </v-chip>
     </v-card-title>
 

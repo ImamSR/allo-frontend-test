@@ -1,34 +1,37 @@
-// Pinia store for rocket list, detail lookup, filtering, local additions, and sessionStorage cache.
+// Pinia store for rocket list, detail lookup, filtering, and localStorage/sessionStorage persistence.
 
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { fetchRocketById, fetchRockets } from '@/services/rocketApi'
 import type { NewRocketInput, Rocket } from '@/types/rocket'
 
-const CACHE_KEY = 'allo_spacex_rockets_v1'
+const API_CACHE_KEY = 'allo_spacex_rockets_v1'
+const LOCAL_ROCKETS_KEY = 'allo_spacex_custom_rockets_local_v1'
+const SESSION_ROCKETS_KEY = 'allo_spacex_custom_rockets_session_v1'
 
-function readCachedRockets (): Rocket[] | null {
+function readStorage (storage: Storage, key: string): Rocket[] {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY)
-    if (!raw) return null
+    const raw = storage.getItem(key)
+    if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as Rocket[]) : null
+    return Array.isArray(parsed) ? (parsed as Rocket[]) : []
   } catch {
-    return null
+    return []
   }
 }
 
-function writeCachedRockets (rockets: Rocket[]): void {
+function writeStorage (storage: Storage, key: string, rockets: Rocket[]): void {
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify(rockets))
+    storage.setItem(key, JSON.stringify(rockets))
   } catch {
-    // shortcut: ignore quota/private-mode storage errors, fall back to in-memory cache
+    // shortcut: ignore quota/private-mode storage errors, fall back to in-memory state
   }
 }
 
 export const useRocketStore = defineStore('rockets', () => {
   const apiRockets = ref<Rocket[]>([])
-  const localRockets = ref<Rocket[]>([])
+  const localRockets = ref<Rocket[]>(readStorage(localStorage, LOCAL_ROCKETS_KEY))
+  const sessionRockets = ref<Rocket[]>(readStorage(sessionStorage, SESSION_ROCKETS_KEY))
   const hasLoadedList = ref(false)
   const listLoading = ref(false)
   const listError = ref<string | null>(null)
@@ -39,7 +42,11 @@ export const useRocketStore = defineStore('rockets', () => {
 
   const searchQuery = ref('')
 
-  const rockets = computed<Rocket[]>(() => [...localRockets.value, ...apiRockets.value])
+  const rockets = computed<Rocket[]>(() => [
+    ...sessionRockets.value,
+    ...localRockets.value,
+    ...apiRockets.value,
+  ])
 
   const filteredRockets = computed<Rocket[]>(() => {
     const query = searchQuery.value.trim().toLowerCase()
@@ -60,8 +67,8 @@ export const useRocketStore = defineStore('rockets', () => {
     if (!force && hasLoadedList.value && apiRockets.value.length > 0) return
 
     if (!force) {
-      const cached = readCachedRockets()
-      if (cached && cached.length > 0) {
+      const cached = readStorage(sessionStorage, API_CACHE_KEY)
+      if (cached.length > 0) {
         apiRockets.value = cached
         hasLoadedList.value = true
         listError.value = null
@@ -75,7 +82,7 @@ export const useRocketStore = defineStore('rockets', () => {
       const data = await fetchRockets()
       apiRockets.value = data
       hasLoadedList.value = true
-      writeCachedRockets(data)
+      writeStorage(sessionStorage, API_CACHE_KEY, data)
     } catch (err) {
       listError.value = err instanceof Error ? err.message : 'Failed to load rockets.'
     } finally {
@@ -93,8 +100,8 @@ export const useRocketStore = defineStore('rockets', () => {
         return
       }
 
-      const cached = readCachedRockets()
-      if (cached) {
+      const cached = readStorage(sessionStorage, API_CACHE_KEY)
+      if (cached.length > 0) {
         if (!hasLoadedList.value) {
           apiRockets.value = cached
           hasLoadedList.value = true
@@ -110,7 +117,7 @@ export const useRocketStore = defineStore('rockets', () => {
     if (id.startsWith('local-')) {
       selectedRocket.value = findRocketById(id) ?? null
       if (!selectedRocket.value) {
-        detailError.value = 'This locally added rocket is no longer in memory.'
+        detailError.value = 'This custom rocket is no longer in browser storage.'
       }
       return
     }
@@ -136,8 +143,17 @@ export const useRocketStore = defineStore('rockets', () => {
       country: input.country.trim().toUpperCase() || null,
       firstFlight: input.firstFlight.trim() || null,
       isLocal: true,
+      storage: input.storage,
     }
-    localRockets.value = [newRocket, ...localRockets.value]
+
+    if (input.storage === 'local') {
+      localRockets.value = [newRocket, ...localRockets.value]
+      writeStorage(localStorage, LOCAL_ROCKETS_KEY, localRockets.value)
+    } else {
+      sessionRockets.value = [newRocket, ...sessionRockets.value]
+      writeStorage(sessionStorage, SESSION_ROCKETS_KEY, sessionRockets.value)
+    }
+
     return newRocket
   }
 

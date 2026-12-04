@@ -50,7 +50,7 @@
                 color="primary"
                 variant="tonal"
               >
-                Added in this session
+                {{ rocket.storage === 'session' ? 'Saved in Session Storage' : 'Saved in Local Storage' }}
               </v-chip>
             </div>
 

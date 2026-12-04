@@ -83,6 +83,23 @@
             density="comfortable"
             class="mt-2"
           />
+
+          <v-radio-group
+            v-model="form.storage"
+            label="Save to"
+            inline
+            hide-details
+            class="mt-2"
+          >
+            <v-radio
+              label="Local Storage (persists)"
+              value="local"
+            />
+            <v-radio
+              label="Session Storage (this tab)"
+              value="session"
+            />
+          </v-radio-group>
         </v-card-text>
 
         <v-card-actions class="px-6 pb-5">
@@ -111,7 +128,7 @@
 
 import { reactive, ref } from 'vue'
 import type { VForm } from 'vuetify/components'
-import type { NewRocketInput } from '@/types/rocket'
+import type { NewRocketInput, StorageScope } from '@/types/rocket'
 
 defineProps<{
   modelValue: boolean
@@ -130,6 +147,7 @@ const form = reactive({
   imageUrl: '',
   country: '',
   firstFlight: '',
+  storage: 'local' as StorageScope,
 })
 
 const requiredRule = (value: string) =>
@@ -158,6 +176,7 @@ function resetForm () {
   form.imageUrl = ''
   form.country = ''
   form.firstFlight = ''
+  form.storage = 'local'
   costInput.value = ''
   formRef.value?.resetValidation()
 }
@@ -184,6 +203,7 @@ async function handleSubmit () {
     launchCost: parsedCost !== null && Number.isFinite(parsedCost) ? parsedCost : null,
     country: form.country,
     firstFlight: form.firstFlight,
+    storage: form.storage,
   })
   close()
 }

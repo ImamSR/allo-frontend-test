@@ -21,6 +21,8 @@ export interface LauncherListResponseDto {
   results: LauncherApiDto[]
 }
 
+export type StorageScope = 'local' | 'session'
+
 export interface Rocket {
   id: string
   fullName: string
@@ -30,6 +32,7 @@ export interface Rocket {
   country: string | null
   firstFlight: string | null
   isLocal?: boolean
+  storage?: StorageScope
 }
 
 export interface NewRocketInput {
@@ -39,4 +42,5 @@ export interface NewRocketInput {
   launchCost: number | null
   country: string
   firstFlight: string
+  storage: StorageScope
 }
